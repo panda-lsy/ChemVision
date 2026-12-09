@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../services/supabase_auth_service.dart';
+import '../widgets/account_password_field.dart';
 import '../widgets/user_management_section.dart';
 
 class AccountPage extends StatefulWidget {
@@ -38,6 +39,7 @@ class _AccountPageState extends State<AccountPage> {
       if (!mounted) return;
       setState(() {
         _user = authState.session?.user;
+        if (_user != null) _passwordController.clear();
         _message = null;
         _updateOwnerCheck();
       });
@@ -66,7 +68,7 @@ class _AccountPageState extends State<AccountPage> {
   }
 
   Future<void> _submitEmail() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isBusy || !(_formKey.currentState?.validate() ?? false)) return;
     setState(() {
       _isBusy = true;
       _message = null;
@@ -79,6 +81,7 @@ class _AccountPageState extends State<AccountPage> {
           password: _passwordController.text,
         );
         if (response.session == null && mounted) {
+          _passwordController.clear();
           _showMessage('注册已提交，请打开邮箱中的确认链接完成验证。');
         }
       } else {
@@ -248,23 +251,11 @@ class _AccountPageState extends State<AccountPage> {
                 },
               ),
               const SizedBox(height: 12),
-              TextFormField(
+              AccountPasswordField(
                 controller: _passwordController,
                 enabled: !_isBusy,
-                obscureText: true,
-                autofillHints: _isSigningUp
-                    ? const [AutofillHints.newPassword]
-                    : const [AutofillHints.password],
-                decoration: const InputDecoration(
-                  labelText: '密码（至少 8 位）',
-                  prefixIcon: Icon(Icons.lock_outline),
-                  border: OutlineInputBorder(),
-                ),
-                validator: (value) {
-                  final password = value ?? '';
-                  if (password.length < 8) return '密码至少需要 8 位';
-                  return null;
-                },
+                isSigningUp: _isSigningUp,
+                onSubmitted: _submitEmail,
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
@@ -290,6 +281,7 @@ class _AccountPageState extends State<AccountPage> {
                     ? null
                     : () => setState(() {
                         _isSigningUp = !_isSigningUp;
+                        _passwordController.clear();
                         _message = null;
                       }),
                 child: Text(_isSigningUp ? '已有账号？返回登录' : '还没有账号？邮箱注册'),
